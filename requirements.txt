@@ -1,0 +1,8 @@
+pandas
+numpy
+sqlalchemy
+matplotlib
+seaborn
+scikit-learn
+scipy
+psycopg2-binary
