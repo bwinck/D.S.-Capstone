@@ -144,7 +144,9 @@ def get_qualifying_visits(conn, database: str, patient_ids: tuple, valid_snomed_
                 person_id,
                 visit_occurrence_id,
                 visit_start_date,
-                care_site_id
+                care_site_id,
+                visit_concept_id,
+                visit_type_concept_id
             FROM {database}.Visit_occurrence
             WHERE person_id IN {patient_ids}
         ),
@@ -155,6 +157,8 @@ def get_qualifying_visits(conn, database: str, patient_ids: tuple, valid_snomed_
                 v.visit_occurrence_id,
                 v.visit_start_date,
                 v.care_site_id,
+                v.visit_concept_id,
+                v.visit_type_concept_id,
                 co.condition_concept_id
             FROM patient_visits v
             JOIN {database}.Condition_occurrence co
@@ -173,6 +177,8 @@ def get_qualifying_visits(conn, database: str, patient_ids: tuple, valid_snomed_
             ac.visit_occurrence_id,
             ac.visit_start_date,
             ac.care_site_id,
+            ac.visit_concept_id,
+            ac.visit_type_concept_id,
             ac.condition_concept_id
         FROM all_conditions ac
         WHERE ac.visit_occurrence_id IN (SELECT visit_occurrence_id FROM qualifying_visits)
@@ -203,7 +209,9 @@ def compute_ctfi(temp_df: pd.DataFrame) -> tuple:
         temp_df.groupby(['person_id', 'visit_occurrence_id', 'visit_start_date'])
         .agg({
             'condition_concept_id': lambda x: set(x.dropna()),
-            'care_site_id': lambda x: x.mode().iloc[0] if not x.mode().empty else np.nan
+            'care_site_id': lambda x: x.mode().iloc[0] if not x.mode().empty else np.nan,
+            'visit_concept_id': 'first',
+            'visit_type_concept_id': 'first'
         })
         .reset_index()
         .sort_values(['person_id', 'visit_start_date'])
@@ -216,9 +224,9 @@ def compute_ctfi(temp_df: pd.DataFrame) -> tuple:
         .dt.days
     )
 
-    # CTFI rule: follow-up within 28 days of previous qualifying visit
+    # CTFI rule: follow-up within 60 days of previous qualifying visit
     daily_visits['Patient CTFI'] = np.where(
-        daily_visits['days_since_prev'] <= 28,
+        daily_visits['days_since_prev'] <= 60,
         'CTFI Positive',
         'Not CTFI Positive'
     )
