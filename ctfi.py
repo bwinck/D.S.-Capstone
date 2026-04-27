@@ -224,9 +224,9 @@ def compute_ctfi(temp_df: pd.DataFrame) -> tuple:
         .dt.days
     )
 
-    # CTFI rule: follow-up within 60 days of previous qualifying visit
+    # CTFI rule: follow-up within 28 days of previous qualifying visit
     daily_visits['Patient CTFI'] = np.where(
-        daily_visits['days_since_prev'] <= 60,
+        daily_visits['days_since_prev'] <= 28,
         'CTFI Positive',
         'Not CTFI Positive'
     )
