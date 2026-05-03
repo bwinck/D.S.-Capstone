@@ -13,6 +13,8 @@ Where:
 
 Patients with only one visit receive a missing value (undefined denominator).
 Visits missing a care_site_id are excluded from the calculation.
+Patients with care_site_id present on fewer than 75% of their visits are
+excluded entirely to avoid unreliable concentration estimates.
 """
 
 import numpy as np
@@ -34,6 +36,32 @@ def compute_coci(visit_occurrence_df: pd.DataFrame) -> pd.DataFrame:
     pd.DataFrame with columns: person_id, COCI.
     """
     visits_for_coci = visit_occurrence_df.dropna(subset=['care_site_id']).copy()
+
+    # Eligibility filter: patients must have care_site_id present on >= 75% of visits
+    total_visits_all = (
+        visit_occurrence_df
+        .groupby('person_id')['visit_occurrence_id']
+        .nunique()
+        .reset_index()
+    )
+    total_visits_all.columns = ['person_id', 'N_total']
+
+    total_visits_with_site = (
+        visits_for_coci
+        .groupby('person_id')['visit_occurrence_id']
+        .nunique()
+        .reset_index()
+    )
+    total_visits_with_site.columns = ['person_id', 'N_with_site']
+
+    site_coverage = total_visits_all.merge(total_visits_with_site, on='person_id', how='left')
+    site_coverage['N_with_site'] = site_coverage['N_with_site'].fillna(0)
+    site_coverage['pct_site_present'] = site_coverage['N_with_site'] / site_coverage['N_total']
+
+    eligible_patients = site_coverage.loc[
+        site_coverage['pct_site_present'] >= 0.75, 'person_id'
+    ]
+    visits_for_coci = visits_for_coci[visits_for_coci['person_id'].isin(eligible_patients)]
 
     # n_i: unique visits per care site per patient
     site_counts = (
